@@ -215,6 +215,36 @@
       grid-column: 1 / -1;
     }
 
+    .image-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 160px;
+      overflow: auto;
+    }
+
+    .image-list button {
+      width: 100%;
+      text-align: left;
+      padding: 6px 8px;
+      border-radius: 8px;
+    }
+
+    .image-list button.active {
+      border-color: var(--accent);
+      background: #e6f4f1;
+      color: #0f3d39;
+    }
+
+    .image-list .empty {
+      font-size: 12px;
+      color: var(--muted);
+      padding: 6px 4px;
+    }
+
     .hidden { display: none !important; }
 
     @media print {
@@ -259,6 +289,12 @@
           <input id="projectInput" type="file" accept="application/json" class="hidden" />
         </div>
         <small>Drag &amp; Drop auf die Seite ist aktiv.</small>
+      </div>
+
+      <div class="section">
+        <h2>Bilderliste</h2>
+        <ul id="imageList" class="image-list"></ul>
+        <small>Klick zum Auswaehlen.</small>
       </div>
 
       <div class="section">
@@ -364,6 +400,8 @@
           snapOn: false,
           allowOutside: true,
           borderless: false,
+          imageCounter: 0,
+          lastSelectionId: null,
           gridMm: 5,
           dpi: 96,
           pageMm: { w: 210, h: 297 },
@@ -401,6 +439,7 @@
           this.ui.btnDelete = document.getElementById("btnDelete");
           this.ui.toggleBorderless = document.getElementById("toggleBorderless");
           this.ui.toggleOutside = document.getElementById("toggleOutside");
+          this.ui.imageList = document.getElementById("imageList");
           this.ui.inputX = document.getElementById("inputX");
           this.ui.inputY = document.getElementById("inputY");
           this.ui.inputW = document.getElementById("inputW");
@@ -435,6 +474,7 @@
 
           this.setOrientation("portrait");
           this.pushHistory("init");
+          this.refreshImageList();
 
           this.state.canvas.on("after:render", () => {
             if (this.state.gridOn) {
@@ -636,13 +676,13 @@
             if (!file.type.startsWith("image/")) return;
             const reader = new FileReader();
             reader.onload = () => {
-              this.loadImage(reader.result);
+              this.loadImage(reader.result, file.name);
             };
             reader.readAsDataURL(file);
           });
         },
 
-        loadImage(dataUrl) {
+        loadImage(dataUrl, name) {
           const img = new Image();
           img.onload = () => {
             const maxEdge = 4096;
@@ -665,7 +705,12 @@
                 scaleY: scale
               });
 
+              const idNum = ++this.state.imageCounter;
+              const displayName = name ? name : `Bild ${idNum}`;
               image.appData = {
+                idNum: idNum,
+                id: `img-${idNum}`,
+                name: displayName,
                 dataUrl: finalUrl,
                 xMm: this.pxToMm(image.left),
                 yMm: this.pxToMm(image.top),
@@ -719,11 +764,13 @@
         onObjectAdded(e) {
           if (this.state.historyLock) return;
           if (e.target) this.updateObjectData(e.target);
+          this.refreshImageList();
           this.pushHistory("add");
         },
 
         onObjectRemoved() {
           if (this.state.historyLock) return;
+          this.refreshImageList();
           this.pushHistory("remove");
         },
 
@@ -801,6 +848,9 @@
         },
 
         updateSelection(obj) {
+          const selectionId = obj?.appData?.idNum || null;
+          const selectionChanged = selectionId !== this.state.lastSelectionId;
+          this.state.lastSelectionId = selectionId;
           const hasSelection = !!obj;
           this.ui.selectionLabel.textContent = hasSelection ? "Auswahl aktiv" : "Keine Auswahl";
 
@@ -808,6 +858,9 @@
             ["inputX", "inputY", "inputW", "inputH", "inputAngle"].forEach((id) => {
               this.ui[id].value = "";
             });
+            if (selectionChanged) {
+              this.refreshImageList();
+            }
             return;
           }
 
@@ -816,6 +869,43 @@
           this.ui.inputW.value = this.pxToMm(obj.getScaledWidth()).toFixed(1);
           this.ui.inputH.value = this.pxToMm(obj.getScaledHeight()).toFixed(1);
           this.ui.inputAngle.value = (obj.angle || 0).toFixed(0);
+
+          if (selectionChanged) {
+            this.refreshImageList();
+          }
+        },
+
+        refreshImageList() {
+          const list = this.ui.imageList;
+          if (!list) return;
+          list.innerHTML = "";
+
+          const objects = this.state.canvas.getObjects().filter((obj) => obj.type === "image");
+          if (!objects.length) {
+            const empty = document.createElement("li");
+            empty.className = "empty";
+            empty.textContent = "Keine Bilder geladen.";
+            list.appendChild(empty);
+            return;
+          }
+
+          objects.forEach((obj, index) => {
+            const label = obj.appData?.name || `Bild ${index + 1}`;
+            const li = document.createElement("li");
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.textContent = label;
+            if (obj.appData?.idNum === this.state.lastSelectionId) {
+              btn.classList.add("active");
+            }
+            btn.addEventListener("click", () => {
+              this.state.canvas.setActiveObject(obj);
+              this.state.canvas.requestRenderAll();
+              this.updateSelection(obj);
+            });
+            li.appendChild(btn);
+            list.appendChild(li);
+          });
         },
 
         applySelectionInputs() {
@@ -973,7 +1063,9 @@
               yMm: this.pxToMm(obj.top),
               wMm: this.pxToMm(obj.getScaledWidth()),
               hMm: this.pxToMm(obj.getScaledHeight()),
-              angle: obj.angle || 0
+              angle: obj.angle || 0,
+              idNum: obj.appData?.idNum || null,
+              name: obj.appData?.name || null
             };
             if (includeImages) {
               data.dataUrl = obj.appData?.dataUrl || obj._originalElement?.src || null;
@@ -1024,6 +1116,8 @@
           if (!project) return;
           this.state.historyLock = true;
           this.state.canvas.getObjects().forEach((obj) => this.state.canvas.remove(obj));
+          this.state.imageCounter = 0;
+          this.state.lastSelectionId = null;
 
           this.state.gridOn = !!project.gridOn;
           this.state.snapOn = !!project.snapOn;
@@ -1045,6 +1139,8 @@
             }
             return new Promise((resolve) => {
               fabric.Image.fromURL(item.dataUrl, (img) => {
+                const idNum = item.idNum ? item.idNum : ++this.state.imageCounter;
+                this.state.imageCounter = Math.max(this.state.imageCounter, idNum);
                 img.set({
                   originX: "center",
                   originY: "center",
@@ -1055,6 +1151,9 @@
                   angle: item.angle || 0
                 });
                 img.appData = {
+                  idNum: idNum,
+                  id: `img-${idNum}`,
+                  name: item.name ? item.name : `Bild ${idNum}`,
                   dataUrl: item.dataUrl
                 };
                 this.state.canvas.add(img);
@@ -1070,6 +1169,7 @@
               this.pushHistory("load");
             }
             this.updateStatus();
+            this.refreshImageList();
             if (missingImages) {
               this.showNotice("Einige Bilder fehlen. Bitte erneut laden.");
             } else {
