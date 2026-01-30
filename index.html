@@ -361,6 +361,7 @@
           orientation: "portrait",
           gridOn: false,
           snapOn: false,
+          allowOutside: true,
           borderless: false,
           gridMm: 5,
           dpi: 96,
@@ -785,6 +786,7 @@
         },
 
         keepInBounds(obj) {
+          if (this.state.allowOutside) return;
           const pagePx = this.getPagePx();
           const halfW = obj.getScaledWidth() / 2;
           const halfH = obj.getScaledHeight() / 2;
