@@ -281,6 +281,7 @@
         </div>
         <div class="inline">
           <label><input id="toggleBorderless" type="checkbox" /> Randlos (druckerabhaengig)</label>
+          <label><input id="toggleOutside" type="checkbox" checked /> Ausserhalb platzieren erlauben</label>
         </div>
       </div>
 
@@ -399,6 +400,7 @@
           this.ui.btnReset = document.getElementById("btnReset");
           this.ui.btnDelete = document.getElementById("btnDelete");
           this.ui.toggleBorderless = document.getElementById("toggleBorderless");
+          this.ui.toggleOutside = document.getElementById("toggleOutside");
           this.ui.inputX = document.getElementById("inputX");
           this.ui.inputY = document.getElementById("inputY");
           this.ui.inputW = document.getElementById("inputW");
@@ -458,6 +460,9 @@
           this.ui.btnDelete.addEventListener("click", () => this.deleteSelected());
           this.ui.toggleBorderless.addEventListener("change", (e) => {
             this.state.borderless = e.target.checked;
+          });
+          this.ui.toggleOutside.addEventListener("change", (e) => {
+            this.state.allowOutside = e.target.checked;
           });
 
           this.ui.btnExport.addEventListener("click", () => this.exportPNG());
@@ -985,6 +990,7 @@
             gridOn: this.state.gridOn,
             snapOn: this.state.snapOn,
             borderless: this.state.borderless,
+            allowOutside: this.state.allowOutside,
             objects
           };
         },
@@ -1023,6 +1029,8 @@
           this.state.snapOn = !!project.snapOn;
           this.state.borderless = !!project.borderless;
           this.ui.toggleBorderless.checked = this.state.borderless;
+          this.state.allowOutside = project.allowOutside !== false;
+          this.ui.toggleOutside.checked = this.state.allowOutside;
           this.ui.btnGrid.textContent = this.state.gridOn ? "Raster aus" : "Raster an";
           this.ui.btnSnap.textContent = this.state.snapOn ? "Snap aus" : "Snap an";
           this.setOrientation(project.orientation || "portrait");
