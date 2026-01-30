@@ -1,0 +1,1117 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Print Layout Editor A4</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/fabric@5.3.0/dist/fabric.min.js"></script>
+  <style>
+    :root {
+      --bg: #f3f1ed;
+      --panel: #ffffff;
+      --ink: #1f1f1f;
+      --muted: #6a6a6a;
+      --accent: #0f766e;
+      --accent-2: #f2c94c;
+      --border: #e3e0d9;
+      --shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Space Grotesk", "Segoe UI", sans-serif;
+      background: radial-gradient(circle at 20% 20%, #fff 0%, #f8f5ef 40%, #f1ede6 100%);
+      color: var(--ink);
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    #app {
+      display: flex;
+      height: 100vh;
+    }
+
+    #sidebar {
+      width: 310px;
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      padding: 18px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: var(--shadow);
+      z-index: 2;
+    }
+
+    #sidebar h1 {
+      font-size: 18px;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    #sidebar h1 span {
+      background: var(--accent);
+      color: white;
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 12px;
+    }
+
+    .section {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      background: #fffdf9;
+    }
+
+    .section h2 {
+      margin: 0 0 8px;
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    button, input, select {
+      font: inherit;
+    }
+
+    button {
+      border: 1px solid var(--border);
+      background: #fff;
+      padding: 8px 10px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: transform 0.06s ease, border 0.2s ease;
+    }
+
+    button:hover { border-color: var(--accent); }
+    button:active { transform: translateY(1px); }
+    button.primary {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+
+    button.warn {
+      background: #fdf2f2;
+      border-color: #f2bcbc;
+      color: #b42318;
+    }
+
+    label {
+      font-size: 12px;
+      color: var(--muted);
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    input[type="number"],
+    input[type="text"],
+    select {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 8px;
+      background: #fff;
+    }
+
+    input[type="checkbox"] { accent-color: var(--accent); }
+
+    .inline {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    #main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding: 16px;
+      gap: 12px;
+    }
+
+    #canvasWrap {
+      flex: 1;
+      background: linear-gradient(135deg, rgba(255,255,255,0.6), rgba(255,255,255,0.9));
+      border-radius: 16px;
+      border: 1px dashed rgba(0,0,0,0.08);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #pageContainer {
+      background: white;
+      border: 1px solid #c9c9c9;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.12);
+      position: relative;
+    }
+
+    #pageContainer.drop-active {
+      outline: 3px dashed var(--accent-2);
+      outline-offset: 8px;
+    }
+
+    #statusBar {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    #statusBar .badge {
+      background: #f4efe7;
+      padding: 4px 8px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      color: #4d4d4d;
+    }
+
+    #helpBox {
+      font-size: 12px;
+      color: #4a4a4a;
+      background: #fff6d9;
+      border: 1px solid #f0d07c;
+      padding: 10px;
+      border-radius: 10px;
+    }
+
+    #notice {
+      font-size: 12px;
+      color: #8a3b12;
+      background: #fff3e0;
+      border: 1px solid #f2c89b;
+      padding: 6px 8px;
+      border-radius: 10px;
+      display: none;
+    }
+
+    #selectionInfo {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    #selectionInfo .full {
+      grid-column: 1 / -1;
+    }
+
+    .hidden { display: none !important; }
+
+    @media print {
+      body {
+        background: #fff;
+      }
+      #sidebar, #statusBar, #helpBox, #notice {
+        display: none !important;
+      }
+      #main {
+        padding: 0;
+      }
+      #canvasWrap {
+        border: none;
+        border-radius: 0;
+        box-shadow: none;
+        background: #fff;
+        padding: 0;
+      }
+      #pageContainer {
+        border: none;
+        box-shadow: none;
+        transform: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <aside id="sidebar">
+      <h1>Print Layout Editor <span>A4</span></h1>
+
+      <div class="section">
+        <h2>Import</h2>
+        <div class="inline">
+          <button id="btnAddImages" class="primary">Bilder hinzufuegen</button>
+          <input id="fileInput" type="file" accept="image/png,image/jpeg,image/webp" multiple class="hidden" />
+        </div>
+        <div class="inline">
+          <button id="btnSaveProject">Projekt speichern</button>
+          <button id="btnLoadProject">Projekt laden</button>
+          <input id="projectInput" type="file" accept="application/json" class="hidden" />
+        </div>
+        <small>Drag &amp; Drop auf die Seite ist aktiv.</small>
+      </div>
+
+      <div class="section">
+        <h2>Layout</h2>
+        <div class="row">
+          <button id="btnPortrait">A4 Hoch</button>
+          <button id="btnLandscape">A4 Quer</button>
+        </div>
+        <div class="row">
+          <button id="btnGrid">Raster an</button>
+          <button id="btnSnap">Snap an</button>
+        </div>
+        <div class="row">
+          <button id="btnUndo">Undo</button>
+          <button id="btnRedo">Redo</button>
+        </div>
+        <div class="row">
+          <button id="btnReset" class="warn">Zuruecksetzen</button>
+          <button id="btnDelete" class="warn">Loeschen (selected)</button>
+        </div>
+        <div class="inline">
+          <label><input id="toggleBorderless" type="checkbox" /> Randlos (druckerabhaengig)</label>
+        </div>
+      </div>
+
+      <div class="section">
+        <h2>Auswahl</h2>
+        <div id="selectionInfo">
+          <div>
+            <label>X (mm, center)</label>
+            <input id="inputX" type="number" step="0.1" />
+          </div>
+          <div>
+            <label>Y (mm, center)</label>
+            <input id="inputY" type="number" step="0.1" />
+          </div>
+          <div>
+            <label>Breite (mm)</label>
+            <input id="inputW" type="number" step="0.1" />
+          </div>
+          <div>
+            <label>Hoehe (mm)</label>
+            <input id="inputH" type="number" step="0.1" />
+          </div>
+          <div class="full">
+            <label>Rotation (deg)</label>
+            <input id="inputAngle" type="number" step="1" />
+          </div>
+        </div>
+      </div>
+
+      <div class="section">
+        <h2>Export</h2>
+        <div class="inline">
+          <label for="selectDpi">Export DPI</label>
+          <select id="selectDpi">
+            <option value="96">96</option>
+            <option value="150">150</option>
+            <option value="300" selected>300</option>
+          </select>
+        </div>
+        <div class="row">
+          <button id="btnExport" class="primary">Als PNG exportieren</button>
+          <button id="btnPrint">Drucken</button>
+        </div>
+      </div>
+
+      <div id="notice"></div>
+
+      <div id="helpBox">
+        <strong>Hilfe &amp; Shortcuts</strong><br />
+        Auswahl: klicken - Ziehen: bewegen - Ecken: skalieren - Griff: drehen<br />
+        Pfeiltasten: 1px Nudge, mit Shift: 10px - Entf: loeschen<br />
+        R gedrueckt + Maus: frei rotieren - Strg+Z / Strg+Y: Undo/Redo<br />
+        Drucken: im Dialog "Tatsaechliche Groesse" waehlen. Randlos abhaengig vom Drucker.<br />
+        Canvas via Fabric.js (CDN) fuer praezise Transformations-Handles.
+      </div>
+    </aside>
+
+    <main id="main">
+      <div id="statusBar">
+        <div class="badge" id="pageLabel">A4 Hoch</div>
+        <div class="badge" id="selectionLabel">Keine Auswahl</div>
+        <div class="badge" id="gridLabel">Raster: aus</div>
+        <div class="badge" id="snapLabel">Snap: aus</div>
+      </div>
+      <div id="canvasWrap">
+        <div id="pageContainer">
+          <canvas id="c"></canvas>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const App = {
+        state: {
+          canvas: null,
+          orientation: "portrait",
+          gridOn: false,
+          snapOn: false,
+          borderless: false,
+          gridMm: 5,
+          dpi: 96,
+          pageMm: { w: 210, h: 297 },
+          history: [],
+          historyIndex: -1,
+          historyLock: false,
+          rotateMode: false,
+          rotating: null,
+          rotatingStart: null,
+          rotatingAngle: 0
+        },
+        ui: {},
+
+        init() {
+          this.cacheUi();
+          this.initCanvas();
+          this.bindEvents();
+          this.updateLayoutButtons();
+          this.updateStatus();
+        },
+
+        cacheUi() {
+          this.ui.btnAddImages = document.getElementById("btnAddImages");
+          this.ui.fileInput = document.getElementById("fileInput");
+          this.ui.btnSaveProject = document.getElementById("btnSaveProject");
+          this.ui.btnLoadProject = document.getElementById("btnLoadProject");
+          this.ui.projectInput = document.getElementById("projectInput");
+          this.ui.btnPortrait = document.getElementById("btnPortrait");
+          this.ui.btnLandscape = document.getElementById("btnLandscape");
+          this.ui.btnGrid = document.getElementById("btnGrid");
+          this.ui.btnSnap = document.getElementById("btnSnap");
+          this.ui.btnUndo = document.getElementById("btnUndo");
+          this.ui.btnRedo = document.getElementById("btnRedo");
+          this.ui.btnReset = document.getElementById("btnReset");
+          this.ui.btnDelete = document.getElementById("btnDelete");
+          this.ui.toggleBorderless = document.getElementById("toggleBorderless");
+          this.ui.inputX = document.getElementById("inputX");
+          this.ui.inputY = document.getElementById("inputY");
+          this.ui.inputW = document.getElementById("inputW");
+          this.ui.inputH = document.getElementById("inputH");
+          this.ui.inputAngle = document.getElementById("inputAngle");
+          this.ui.selectDpi = document.getElementById("selectDpi");
+          this.ui.btnExport = document.getElementById("btnExport");
+          this.ui.btnPrint = document.getElementById("btnPrint");
+          this.ui.pageContainer = document.getElementById("pageContainer");
+          this.ui.canvasWrap = document.getElementById("canvasWrap");
+          this.ui.pageLabel = document.getElementById("pageLabel");
+          this.ui.selectionLabel = document.getElementById("selectionLabel");
+          this.ui.gridLabel = document.getElementById("gridLabel");
+          this.ui.snapLabel = document.getElementById("snapLabel");
+          this.ui.notice = document.getElementById("notice");
+        },
+
+        initCanvas() {
+          fabric.Object.prototype.transparentCorners = false;
+          fabric.Object.prototype.cornerColor = "#0f766e";
+          fabric.Object.prototype.cornerStrokeColor = "#ffffff";
+          fabric.Object.prototype.borderColor = "#0f766e";
+          fabric.Object.prototype.cornerSize = 10;
+          fabric.Object.prototype.padding = 2;
+          fabric.Object.prototype.lockUniScaling = false;
+
+          this.state.canvas = new fabric.Canvas("c", {
+            preserveObjectStacking: true,
+            backgroundColor: "#ffffff",
+            selection: true
+          });
+
+          this.setOrientation("portrait");
+          this.pushHistory("init");
+
+          this.state.canvas.on("after:render", () => {
+            if (this.state.gridOn) {
+              this.drawGrid();
+            }
+          });
+        },
+
+        bindEvents() {
+          this.ui.btnAddImages.addEventListener("click", () => this.ui.fileInput.click());
+          this.ui.fileInput.addEventListener("change", (e) => this.handleFiles(e.target.files));
+          this.ui.btnSaveProject.addEventListener("click", () => this.saveProject());
+          this.ui.btnLoadProject.addEventListener("click", () => this.ui.projectInput.click());
+          this.ui.projectInput.addEventListener("change", (e) => this.loadProjectFile(e.target.files[0]));
+
+          this.ui.btnPortrait.addEventListener("click", () => this.setOrientation("portrait"));
+          this.ui.btnLandscape.addEventListener("click", () => this.setOrientation("landscape"));
+          this.ui.btnGrid.addEventListener("click", () => this.toggleGrid());
+          this.ui.btnSnap.addEventListener("click", () => this.toggleSnap());
+          this.ui.btnUndo.addEventListener("click", () => this.undo());
+          this.ui.btnRedo.addEventListener("click", () => this.redo());
+          this.ui.btnReset.addEventListener("click", () => this.resetCanvas());
+          this.ui.btnDelete.addEventListener("click", () => this.deleteSelected());
+          this.ui.toggleBorderless.addEventListener("change", (e) => {
+            this.state.borderless = e.target.checked;
+          });
+
+          this.ui.btnExport.addEventListener("click", () => this.exportPNG());
+          this.ui.btnPrint.addEventListener("click", () => window.print());
+
+          ["inputX", "inputY", "inputW", "inputH", "inputAngle"].forEach((id) => {
+            this.ui[id].addEventListener("change", () => this.applySelectionInputs());
+          });
+
+          window.addEventListener("resize", () => this.updateDisplayScale());
+          document.addEventListener("keydown", (e) => this.handleKeydown(e));
+          document.addEventListener("keyup", (e) => this.handleKeyup(e));
+
+          this.bindCanvasEvents();
+          this.setupDragDrop();
+        },
+
+        bindCanvasEvents() {
+          const canvas = this.state.canvas;
+
+          canvas.on("selection:created", (e) => this.updateSelection(e.selected?.[0]));
+          canvas.on("selection:updated", (e) => this.updateSelection(e.selected?.[0]));
+          canvas.on("selection:cleared", () => this.updateSelection(null));
+
+          canvas.on("object:moving", (e) => this.onObjectMoving(e));
+          canvas.on("object:scaling", (e) => this.onObjectScaling(e));
+          canvas.on("object:modified", (e) => this.onObjectModified(e));
+          canvas.on("object:added", (e) => this.onObjectAdded(e));
+          canvas.on("object:removed", (e) => this.onObjectRemoved(e));
+
+          canvas.on("mouse:down", (e) => this.startRotateByMouse(e));
+          canvas.on("mouse:move", (e) => this.rotateByMouse(e));
+          canvas.on("mouse:up", () => this.stopRotateByMouse());
+        },
+
+        setupDragDrop() {
+          const wrap = this.ui.pageContainer;
+          ["dragenter", "dragover"].forEach((evt) => {
+            wrap.addEventListener(evt, (e) => {
+              e.preventDefault();
+              wrap.classList.add("drop-active");
+            });
+          });
+          ["dragleave", "drop"].forEach((evt) => {
+            wrap.addEventListener(evt, (e) => {
+              e.preventDefault();
+              wrap.classList.remove("drop-active");
+            });
+          });
+          wrap.addEventListener("drop", (e) => {
+            if (e.dataTransfer?.files?.length) {
+              this.handleFiles(e.dataTransfer.files);
+            }
+          });
+        },
+
+        mmToPx(mm, dpi = this.state.dpi) {
+          return (mm * dpi) / 25.4;
+        },
+
+        pxToMm(px, dpi = this.state.dpi) {
+          return (px * 25.4) / dpi;
+        },
+
+        setOrientation(orientation) {
+          this.state.orientation = orientation;
+          this.state.pageMm = orientation === "portrait" ? { w: 210, h: 297 } : { w: 297, h: 210 };
+
+          const pagePx = this.getPagePx();
+          this.state.canvas.setWidth(pagePx.w);
+          this.state.canvas.setHeight(pagePx.h);
+          this.state.canvas.calcOffset();
+
+          this.ui.pageContainer.style.width = `${pagePx.w}px`;
+          this.ui.pageContainer.style.height = `${pagePx.h}px`;
+
+          this.updatePrintStyle();
+          this.updateDisplayScale();
+          this.updateLayoutButtons();
+          this.updateStatus();
+          this.state.canvas.requestRenderAll();
+        },
+
+        getPagePx() {
+          return {
+            w: this.mmToPx(this.state.pageMm.w),
+            h: this.mmToPx(this.state.pageMm.h)
+          };
+        },
+
+        updateDisplayScale() {
+          const pagePx = this.getPagePx();
+          const wrap = this.ui.canvasWrap.getBoundingClientRect();
+          const scale = Math.min(
+            (wrap.width - 32) / pagePx.w,
+            (wrap.height - 32) / pagePx.h,
+            1.2
+          );
+
+          this.state.canvas.setDimensions(
+            { width: pagePx.w, height: pagePx.h },
+            { cssOnly: true }
+          );
+          this.ui.pageContainer.style.transform = `scale(${scale})`;
+          this.ui.pageContainer.style.transformOrigin = "center center";
+          this.state.canvas.calcOffset();
+        },
+
+        updatePrintStyle() {
+          let style = document.getElementById("print-style");
+          if (!style) {
+            style = document.createElement("style");
+            style.id = "print-style";
+            document.head.appendChild(style);
+          }
+          const orient = this.state.orientation === "portrait" ? "portrait" : "landscape";
+          style.textContent = `@page { size: A4 ${orient}; margin: 0; }`;
+        },
+
+        toggleGrid() {
+          this.state.gridOn = !this.state.gridOn;
+          this.ui.btnGrid.textContent = this.state.gridOn ? "Raster aus" : "Raster an";
+          this.updateStatus();
+          this.state.canvas.requestRenderAll();
+        },
+
+        toggleSnap() {
+          this.state.snapOn = !this.state.snapOn;
+          this.ui.btnSnap.textContent = this.state.snapOn ? "Snap aus" : "Snap an";
+          this.updateStatus();
+        },
+
+        updateStatus() {
+          this.ui.pageLabel.textContent = this.state.orientation === "portrait" ? "A4 Hoch" : "A4 Quer";
+          this.ui.gridLabel.textContent = `Raster: ${this.state.gridOn ? "an" : "aus"}`;
+          this.ui.snapLabel.textContent = `Snap: ${this.state.snapOn ? "an" : "aus"}`;
+        },
+
+        updateLayoutButtons() {
+          this.ui.btnPortrait.classList.toggle("primary", this.state.orientation === "portrait");
+          this.ui.btnLandscape.classList.toggle("primary", this.state.orientation === "landscape");
+        },
+
+        drawGrid() {
+          const canvas = this.state.canvas;
+          const ctx = canvas.contextContainer;
+          const pagePx = this.getPagePx();
+          const gridPx = this.mmToPx(this.state.gridMm);
+
+          ctx.save();
+          ctx.strokeStyle = "rgba(0,0,0,0.08)";
+          ctx.lineWidth = 1;
+
+          for (let x = 0; x <= pagePx.w; x += gridPx) {
+            ctx.beginPath();
+            ctx.moveTo(x, 0);
+            ctx.lineTo(x, pagePx.h);
+            ctx.stroke();
+          }
+          for (let y = 0; y <= pagePx.h; y += gridPx) {
+            ctx.beginPath();
+            ctx.moveTo(0, y);
+            ctx.lineTo(pagePx.w, y);
+            ctx.stroke();
+          }
+          ctx.restore();
+        },
+
+        handleFiles(fileList) {
+          Array.from(fileList).forEach((file) => {
+            if (!file.type.startsWith("image/")) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+              this.loadImage(reader.result);
+            };
+            reader.readAsDataURL(file);
+          });
+        },
+
+        loadImage(dataUrl) {
+          const img = new Image();
+          img.onload = () => {
+            const maxEdge = 4096;
+            const downsized = this.downscaleImage(img, maxEdge);
+            const finalUrl = downsized || dataUrl;
+
+            fabric.Image.fromURL(finalUrl, (image) => {
+              const pagePx = this.getPagePx();
+              const imgWidthMm = this.pxToMm(image.width);
+              const imgHeightMm = this.pxToMm(image.height);
+              const targetWmm = Math.min(imgWidthMm, this.state.pageMm.w * 0.6);
+              const scale = this.mmToPx(targetWmm) / image.width;
+
+              image.set({
+                originX: "center",
+                originY: "center",
+                left: pagePx.w / 2,
+                top: pagePx.h / 2,
+                scaleX: scale,
+                scaleY: scale
+              });
+
+              image.appData = {
+                dataUrl: finalUrl,
+                xMm: this.pxToMm(image.left),
+                yMm: this.pxToMm(image.top),
+                wMm: this.pxToMm(image.getScaledWidth()),
+                hMm: this.pxToMm(image.getScaledHeight()),
+                angle: image.angle || 0
+              };
+
+              this.state.canvas.add(image);
+              this.state.canvas.setActiveObject(image);
+              this.state.canvas.requestRenderAll();
+            }, { crossOrigin: "anonymous" });
+          };
+          img.src = dataUrl;
+        },
+
+        downscaleImage(img, maxEdge) {
+          const maxSize = Math.max(img.width, img.height);
+          if (maxSize <= maxEdge) return null;
+
+          const scale = maxEdge / maxSize;
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          return canvas.toDataURL("image/png");
+        },
+
+        onObjectMoving(e) {
+          const obj = e.target;
+          if (!obj) return;
+          if (this.state.snapOn) this.applySnapping(obj, false);
+          this.keepInBounds(obj);
+          this.updateSelection(obj);
+        },
+
+        onObjectScaling(e) {
+          const obj = e.target;
+          if (!obj) return;
+          if (this.state.snapOn) this.applySnapping(obj, true);
+          this.keepInBounds(obj);
+          this.updateSelection(obj);
+        },
+
+        onObjectModified(e) {
+          if (e.target) this.updateObjectData(e.target);
+          this.pushHistory("modify");
+        },
+
+        onObjectAdded(e) {
+          if (this.state.historyLock) return;
+          if (e.target) this.updateObjectData(e.target);
+          this.pushHistory("add");
+        },
+
+        onObjectRemoved() {
+          if (this.state.historyLock) return;
+          this.pushHistory("remove");
+        },
+
+        updateObjectData(obj) {
+          obj.appData = obj.appData || {};
+          obj.appData.xMm = this.pxToMm(obj.left);
+          obj.appData.yMm = this.pxToMm(obj.top);
+          obj.appData.wMm = this.pxToMm(obj.getScaledWidth());
+          obj.appData.hMm = this.pxToMm(obj.getScaledHeight());
+          obj.appData.angle = obj.angle || 0;
+        },
+
+        applySnapping(obj, scaling) {
+          const gridPx = this.mmToPx(this.state.gridMm);
+          const pagePx = this.getPagePx();
+          const halfW = obj.getScaledWidth() / 2;
+          const halfH = obj.getScaledHeight() / 2;
+
+          let left = obj.left - halfW;
+          let top = obj.top - halfH;
+
+          left = Math.round(left / gridPx) * gridPx;
+          top = Math.round(top / gridPx) * gridPx;
+
+          const snapThreshold = 6;
+          const centerX = left + halfW;
+          const centerY = top + halfH;
+          const edges = {
+            left: 0,
+            top: 0,
+            right: pagePx.w,
+            bottom: pagePx.h,
+            centerX: pagePx.w / 2,
+            centerY: pagePx.h / 2
+          };
+
+          if (!scaling) {
+            if (Math.abs(centerX - edges.centerX) < snapThreshold) {
+              left = edges.centerX - halfW;
+            }
+            if (Math.abs(centerY - edges.centerY) < snapThreshold) {
+              top = edges.centerY - halfH;
+            }
+            if (Math.abs(left - edges.left) < snapThreshold) left = edges.left;
+            if (Math.abs(top - edges.top) < snapThreshold) top = edges.top;
+            if (Math.abs(left + obj.getScaledWidth() - edges.right) < snapThreshold) {
+              left = edges.right - obj.getScaledWidth();
+            }
+            if (Math.abs(top + obj.getScaledHeight() - edges.bottom) < snapThreshold) {
+              top = edges.bottom - obj.getScaledHeight();
+            }
+          } else {
+            const width = obj.getScaledWidth();
+            const height = obj.getScaledHeight();
+            const snappedW = Math.max(gridPx, Math.round(width / gridPx) * gridPx);
+            const snappedH = Math.max(gridPx, Math.round(height / gridPx) * gridPx);
+            obj.scaleX = snappedW / obj.width;
+            obj.scaleY = snappedH / obj.height;
+          }
+
+          obj.set({
+            left: left + halfW,
+            top: top + halfH
+          });
+        },
+
+        keepInBounds(obj) {
+          const pagePx = this.getPagePx();
+          const halfW = obj.getScaledWidth() / 2;
+          const halfH = obj.getScaledHeight() / 2;
+
+          obj.left = Math.min(pagePx.w - halfW, Math.max(halfW, obj.left));
+          obj.top = Math.min(pagePx.h - halfH, Math.max(halfH, obj.top));
+        },
+
+        updateSelection(obj) {
+          const hasSelection = !!obj;
+          this.ui.selectionLabel.textContent = hasSelection ? "Auswahl aktiv" : "Keine Auswahl";
+
+          if (!hasSelection) {
+            ["inputX", "inputY", "inputW", "inputH", "inputAngle"].forEach((id) => {
+              this.ui[id].value = "";
+            });
+            return;
+          }
+
+          this.ui.inputX.value = this.pxToMm(obj.left).toFixed(1);
+          this.ui.inputY.value = this.pxToMm(obj.top).toFixed(1);
+          this.ui.inputW.value = this.pxToMm(obj.getScaledWidth()).toFixed(1);
+          this.ui.inputH.value = this.pxToMm(obj.getScaledHeight()).toFixed(1);
+          this.ui.inputAngle.value = (obj.angle || 0).toFixed(0);
+        },
+
+        applySelectionInputs() {
+          const obj = this.state.canvas.getActiveObject();
+          if (!obj) return;
+
+          const xMm = parseFloat(this.ui.inputX.value);
+          const yMm = parseFloat(this.ui.inputY.value);
+          const wMm = parseFloat(this.ui.inputW.value);
+          const hMm = parseFloat(this.ui.inputH.value);
+          const angle = parseFloat(this.ui.inputAngle.value);
+
+          if (!isNaN(xMm)) obj.left = this.mmToPx(xMm);
+          if (!isNaN(yMm)) obj.top = this.mmToPx(yMm);
+          if (!isNaN(wMm)) obj.scaleX = this.mmToPx(wMm) / obj.width;
+          if (!isNaN(hMm)) obj.scaleY = this.mmToPx(hMm) / obj.height;
+          if (!isNaN(angle)) obj.angle = angle;
+
+          obj.setCoords();
+          this.updateObjectData(obj);
+          this.state.canvas.requestRenderAll();
+          this.pushHistory("input");
+        },
+
+        handleKeydown(e) {
+          if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
+
+          if (e.key === "Delete" || e.key === "Backspace") {
+            this.deleteSelected();
+          }
+          if (e.key === "r" || e.key === "R") {
+            this.state.rotateMode = true;
+          }
+          if (e.ctrlKey && e.key.toLowerCase() === "z") {
+            e.preventDefault();
+            this.undo();
+          }
+          if (e.ctrlKey && (e.key.toLowerCase() === "y" || (e.shiftKey && e.key.toLowerCase() === "z"))) {
+            e.preventDefault();
+            this.redo();
+          }
+
+          const obj = this.state.canvas.getActiveObject();
+          if (!obj) return;
+
+          const step = e.shiftKey ? 10 : 1;
+          let moved = false;
+          if (e.key === "ArrowLeft") { obj.left -= step; moved = true; }
+          if (e.key === "ArrowRight") { obj.left += step; moved = true; }
+          if (e.key === "ArrowUp") { obj.top -= step; moved = true; }
+          if (e.key === "ArrowDown") { obj.top += step; moved = true; }
+          if (moved) {
+            e.preventDefault();
+            this.keepInBounds(obj);
+            this.updateObjectData(obj);
+            this.state.canvas.requestRenderAll();
+            this.updateSelection(obj);
+            this.pushHistory("nudge");
+          }
+        },
+
+        handleKeyup(e) {
+          if (e.key === "r" || e.key === "R") {
+            this.state.rotateMode = false;
+          }
+        },
+
+        startRotateByMouse(e) {
+          if (!this.state.rotateMode) return;
+          const obj = this.state.canvas.getActiveObject();
+          if (!obj) return;
+
+          const pointer = this.state.canvas.getPointer(e.e);
+          const center = obj.getCenterPoint();
+          const startAngle = Math.atan2(pointer.y - center.y, pointer.x - center.x);
+
+          this.state.rotating = obj;
+          this.state.rotatingStart = { center, startAngle };
+          this.state.rotatingAngle = obj.angle || 0;
+        },
+
+        rotateByMouse(e) {
+          if (!this.state.rotating) return;
+          const pointer = this.state.canvas.getPointer(e.e);
+          const center = this.state.rotatingStart.center;
+          const angle = Math.atan2(pointer.y - center.y, pointer.x - center.x);
+          const delta = angle - this.state.rotatingStart.startAngle;
+          this.state.rotating.angle = this.state.rotatingAngle + delta * (180 / Math.PI);
+          this.state.rotating.setCoords();
+          this.state.canvas.requestRenderAll();
+        },
+
+        stopRotateByMouse() {
+          if (!this.state.rotating) return;
+          this.updateObjectData(this.state.rotating);
+          this.pushHistory("rotate");
+          this.state.rotating = null;
+        },
+
+        deleteSelected() {
+          const obj = this.state.canvas.getActiveObject();
+          if (!obj) return;
+          this.state.canvas.remove(obj);
+          this.state.canvas.discardActiveObject();
+          this.state.canvas.requestRenderAll();
+        },
+
+        resetCanvas() {
+          if (!confirm("Alle Elemente entfernen?")) return;
+          this.state.canvas.getObjects().forEach((obj) => this.state.canvas.remove(obj));
+          this.state.canvas.requestRenderAll();
+          this.pushHistory("reset");
+        },
+
+        pushHistory() {
+          if (this.state.historyLock) return;
+          const snapshot = this.exportProject(true);
+          const limit = 20;
+
+          this.state.history = this.state.history.slice(0, this.state.historyIndex + 1);
+          this.state.history.push(snapshot);
+
+          if (this.state.history.length > limit) {
+            this.state.history.shift();
+          } else {
+            this.state.historyIndex++;
+          }
+
+          this.updateUndoRedoButtons();
+        },
+
+        updateUndoRedoButtons() {
+          this.ui.btnUndo.disabled = this.state.historyIndex <= 0;
+          this.ui.btnRedo.disabled = this.state.historyIndex >= this.state.history.length - 1;
+        },
+
+        undo() {
+          if (this.state.historyIndex <= 0) return;
+          this.state.historyIndex--;
+          this.loadProject(this.state.history[this.state.historyIndex], true);
+          this.updateUndoRedoButtons();
+        },
+
+        redo() {
+          if (this.state.historyIndex >= this.state.history.length - 1) return;
+          this.state.historyIndex++;
+          this.loadProject(this.state.history[this.state.historyIndex], true);
+          this.updateUndoRedoButtons();
+        },
+
+        exportProject(includeImages) {
+          const objects = this.state.canvas.getObjects().map((obj) => {
+            const data = {
+              xMm: this.pxToMm(obj.left),
+              yMm: this.pxToMm(obj.top),
+              wMm: this.pxToMm(obj.getScaledWidth()),
+              hMm: this.pxToMm(obj.getScaledHeight()),
+              angle: obj.angle || 0
+            };
+            if (includeImages) {
+              data.dataUrl = obj.appData?.dataUrl || obj._originalElement?.src || null;
+            }
+            return data;
+          });
+
+          return {
+            meta: {
+              createdAt: new Date().toISOString(),
+              dpi: this.state.dpi
+            },
+            orientation: this.state.orientation,
+            gridOn: this.state.gridOn,
+            snapOn: this.state.snapOn,
+            borderless: this.state.borderless,
+            objects
+          };
+        },
+
+        saveProject() {
+          const data = this.exportProject(true);
+          const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = "a4-layout.json";
+          link.click();
+          URL.revokeObjectURL(url);
+        },
+
+        loadProjectFile(file) {
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const data = JSON.parse(reader.result);
+              this.loadProject(data, false);
+            } catch {
+              this.showNotice("Projektdatei konnte nicht gelesen werden.");
+            }
+          };
+          reader.readAsText(file);
+        },
+
+        loadProject(project, fromHistory) {
+          if (!project) return;
+          this.state.historyLock = true;
+          this.state.canvas.getObjects().forEach((obj) => this.state.canvas.remove(obj));
+
+          this.state.gridOn = !!project.gridOn;
+          this.state.snapOn = !!project.snapOn;
+          this.state.borderless = !!project.borderless;
+          this.ui.toggleBorderless.checked = this.state.borderless;
+          this.ui.btnGrid.textContent = this.state.gridOn ? "Raster aus" : "Raster an";
+          this.ui.btnSnap.textContent = this.state.snapOn ? "Snap aus" : "Snap an";
+          this.setOrientation(project.orientation || "portrait");
+
+          const objects = project.objects || [];
+          let missingImages = false;
+
+          const loadPromises = objects.map((item) => {
+            if (!item.dataUrl) {
+              missingImages = true;
+              return Promise.resolve();
+            }
+            return new Promise((resolve) => {
+              fabric.Image.fromURL(item.dataUrl, (img) => {
+                img.set({
+                  originX: "center",
+                  originY: "center",
+                  left: this.mmToPx(item.xMm),
+                  top: this.mmToPx(item.yMm),
+                  scaleX: this.mmToPx(item.wMm) / img.width,
+                  scaleY: this.mmToPx(item.hMm) / img.height,
+                  angle: item.angle || 0
+                });
+                img.appData = {
+                  dataUrl: item.dataUrl
+                };
+                this.state.canvas.add(img);
+                resolve();
+              }, { crossOrigin: "anonymous" });
+            });
+          });
+
+          Promise.all(loadPromises).then(() => {
+            this.state.canvas.requestRenderAll();
+            this.state.historyLock = false;
+            if (!fromHistory) {
+              this.pushHistory("load");
+            }
+            this.updateStatus();
+            if (missingImages) {
+              this.showNotice("Einige Bilder fehlen. Bitte erneut laden.");
+            } else {
+              this.showNotice("");
+            }
+          });
+        },
+
+        showNotice(message) {
+          if (!message) {
+            this.ui.notice.style.display = "none";
+            this.ui.notice.textContent = "";
+            return;
+          }
+          this.ui.notice.textContent = message;
+          this.ui.notice.style.display = "block";
+        },
+
+        exportPNG() {
+          const dpi = parseInt(this.ui.selectDpi.value, 10);
+          const multiplier = dpi / this.state.dpi;
+          const dataUrl = this.state.canvas.toDataURL({
+            format: "png",
+            multiplier: multiplier
+          });
+
+          const link = document.createElement("a");
+          link.href = dataUrl;
+          link.download = `a4-export-${dpi}dpi.png`;
+          link.click();
+        }
+      };
+
+      window.App = App;
+      document.addEventListener("DOMContentLoaded", () => App.init());
+    })();
+  </script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
